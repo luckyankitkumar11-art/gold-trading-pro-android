@@ -71,6 +71,7 @@ class MainActivity : Activity() {
 
     private inner class AppBridge {
         @JavascriptInterface fun appVersion(): String = "1.0"
+        @JavascriptInterface fun refresh() { poll.run() }
     }
 
     private fun fetchAndAnalyse(): JSONObject {

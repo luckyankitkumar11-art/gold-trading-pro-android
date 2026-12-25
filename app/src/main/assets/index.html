@@ -8,7 +8,7 @@
 <div class="card"><div style="font-weight:bold;margin-bottom:8px">M5 PRICE CHART</div><canvas id="chart" width="600" height="220"></canvas><div class="muted">Last 60 available 5-minute closes</div></div>
 <div class="card"><b>TRADE LEVELS · MANUAL ONLY</b><div class="row"><span>Entry</span><b id="entry">--</b></div><div class="row"><span>Stop loss</span><b id="stop">--</b></div><div class="row"><span>Take profit</span><b id="target">--</b></div><div class="row"><span>Data age</span><b id="age">--</b></div><div class="row"><span>Last update</span><b id="updated">--</b></div></div>
 <div class="card"><b>RISK CALCULATOR</b><div class="muted" style="margin-top:10px">Demo account balance (USD)</div><input id="balance" type="number" min="0" step="100" value="100000"><div class="muted" style="margin-top:10px">Risk percentage</div><input id="risk" type="number" min="0.1" max="1" step="0.1" value="1"><div class="row"><span>Maximum risk budget</span><b id="budget">$1,000.00</b></div><div class="warning">Risk budget only. Lot size is not calculated because contract specifications and broker XAUUSD pricing have not been verified.</div></div>
-<button onclick="AndroidApp.appVersion(); location.reload()">REFRESH APP</button>
+<button onclick="AndroidApp.refresh()">REFRESH MARKET DATA</button>
 <div class="footer">No orders are sent. Notifications are scanner alerts only. GC=F is not your MetaQuotes XAUUSD quote. Stale or unavailable prices force WAIT. Demo mode · Manual execution only.</div>
 </div>
 <script>
