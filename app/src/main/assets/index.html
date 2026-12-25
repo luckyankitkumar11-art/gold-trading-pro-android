@@ -1,19 +1,166 @@
-<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#0b1220"><title>GOLD TRADING PRO</title>
+
+<!doctype html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0b1220">
+<title>GOLD TRADING PRO</title>
 <style>
-*{box-sizing:border-box}body{margin:0;padding:18px;background:#0b1220;color:#eef3fb;font:15px Arial,sans-serif}.wrap{max-width:680px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;margin:8px 0 20px}h1{font-size:23px;color:#f4bd38;margin:0}.muted{color:#91a0b5;font-size:12px}.pill{border:1px solid #66521e;color:#f4c34f;border-radius:20px;padding:7px 10px;font-size:11px}.card{background:#172337;border:1px solid #2b3a51;border-radius:16px;padding:17px;margin:12px 0}.price{font-size:36px;color:#f4bd38;font-weight:700;margin:10px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.metric{font-size:24px;font-weight:700;margin-top:8px}.signal{font-size:30px;font-weight:800;margin-top:8px}.green{color:#22c55e}.red{color:#fb6666}.gold{color:#f4bd38}canvas{width:100%;height:170px}.row{display:flex;justify-content:space-between;padding:11px 2px;border-bottom:1px solid #2b3a51}.row:last-child{border:0}input{background:#0d1727;color:white;border:1px solid #40516b;border-radius:9px;padding:10px;width:100%;font-size:17px;margin-top:8px}button{background:#dba928;border:0;border-radius:10px;padding:14px;width:100%;font-weight:bold;font-size:15px;color:#121923;margin-top:10px}.warning{color:#f5c451;font-size:12px;line-height:1.5}.footer{text-align:center;color:#8392a8;font-size:11px;line-height:1.5;margin:20px 4px}
-</style></head><body><div class="wrap">
-<div class="top"><div><h1>GOLD TRADING PRO</h1><div class="muted">ANDROID · M5 SCANNER · DEMO</div></div><span class="pill">SIGNAL ONLY</span></div>
-<div class="card"><div class="muted">MARKET PRICE · COMEX FUTURES PROXY (GC=F)</div><div class="price" id="price">--</div><div class="muted" id="status">Waiting for market data…</div></div>
-<div class="grid"><div class="card"><div class="muted">M5 SIGNAL</div><div class="signal gold" id="signal">WAIT</div></div><div class="card"><div class="muted">RSI (14)</div><div class="metric" id="rsi">--</div></div><div class="card"><div class="muted">EMA 9</div><div class="metric" id="ema9">--</div></div><div class="card"><div class="muted">EMA 21</div><div class="metric" id="ema21">--</div></div><div class="card"><div class="muted">ATR (14)</div><div class="metric" id="atr">--</div></div><div class="card"><div class="muted">RISK</div><div class="metric">1%</div></div></div>
-<div class="card"><div style="font-weight:bold;margin-bottom:8px">M5 PRICE CHART</div><canvas id="chart" width="600" height="220"></canvas><div class="muted">Last 60 available 5-minute closes</div></div>
-<div class="card"><b>TRADE LEVELS · MANUAL ONLY</b><div class="row"><span>Entry</span><b id="entry">--</b></div><div class="row"><span>Stop loss</span><b id="stop">--</b></div><div class="row"><span>Take profit</span><b id="target">--</b></div><div class="row"><span>Data age</span><b id="age">--</b></div><div class="row"><span>Last update</span><b id="updated">--</b></div></div>
-<div class="card"><b>RISK CALCULATOR</b><div class="muted" style="margin-top:10px">Demo account balance (USD)</div><input id="balance" type="number" min="0" step="100" value="100000"><div class="muted" style="margin-top:10px">Risk percentage</div><input id="risk" type="number" min="0.1" max="1" step="0.1" value="1"><div class="row"><span>Maximum risk budget</span><b id="budget">$1,000.00</b></div><div class="warning">Risk budget only. Lot size is not calculated because contract specifications and broker XAUUSD pricing have not been verified.</div></div>
-<button onclick="AndroidApp.appVersion(); location.reload()">REFRESH APP</button>
-<div class="footer">No orders are sent. Notifications are scanner alerts only. GC=F is not your MetaQuotes XAUUSD quote. Stale or unavailable prices force WAIT. Demo mode · Manual execution only.</div>
+*{box-sizing:border-box}
+body{margin:0;padding:18px;background:#0b1220;color:#eef3fb;font:15px Arial,sans-serif}
+.wrap{max-width:680px;margin:auto}
+.top{display:flex;justify-content:space-between;align-items:center;margin:8px 0 20px}
+h1{font-size:23px;color:#f4bd38;margin:0}
+.muted{color:#91a0b5;font-size:12px}
+.pill{border:1px solid #66521e;color:#f4c34f;border-radius:20px;padding:7px 10px;font-size:11px}
+.card{background:#172337;border:1px solid #2b3a51;border-radius:16px;padding:17px;margin:12px 0}
+.price{font-size:36px;color:#f4bd38;font-weight:700;margin:10px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.metric{font-size:24px;font-weight:700;margin-top:8px}
+.signal{font-size:30px;font-weight:800;margin-top:8px}
+.green{color:#22c55e}
+.red{color:#fb6666}
+.gold{color:#f4bd38}
+canvas{width:100%;height:170px}
+.row{display:flex;justify-content:space-between;padding:11px 2px;border-bottom:1px solid #2b3a51}
+.row:last-child{border:0}
+input{background:#0d1727;color:white;border:1px solid #40516b;border-radius:9px;padding:10px;width:100%;font-size:17px;margin-top:8px}
+button{background:#dba928;border:0;border-radius:10px;padding:14px;width:100%;font-weight:bold;font-size:15px;color:#121923;margin-top:10px}
+.warning{color:#f5c451;font-size:12px;line-height:1.5}
+.footer{text-align:center;color:#8392a8;font-size:11px;line-height:1.5;margin:20px 4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="top">
+<div>
+<h1>GOLD TRADING PRO</h1>
+<div class="muted">ANDROID · M5 SCANNER · DEMO</div>
 </div>
+<span class="pill">SIGNAL ONLY</span>
+</div>
+
+<div class="card">
+<div class="muted">MARKET PRICE · COMEX FUTURES PROXY (GC=F)</div>
+<div class="price" id="price">--</div>
+<div class="muted" id="status">Connecting to market data...</div>
+</div>
+
+<div class="grid">
+<div class="card"><div class="muted">M5 SIGNAL</div><div class="signal gold" id="signal">WAIT</div></div>
+<div class="card"><div class="muted">RSI (14)</div><div class="metric" id="rsi">--</div></div>
+<div class="card"><div class="muted">EMA 9</div><div class="metric" id="ema9">--</div></div>
+<div class="card"><div class="muted">EMA 21</div><div class="metric" id="ema21">--</div></div>
+<div class="card"><div class="muted">ATR (14)</div><div class="metric" id="atr">--</div></div>
+<div class="card"><div class="muted">RISK</div><div class="metric">1%</div></div>
+</div>
+
+<div class="card">
+<b>M5 PRICE CHART</b>
+<canvas id="chart" width="600" height="220"></canvas>
+<div class="muted">Last 60 available 5-minute closes</div>
+</div>
+
+<div class="card">
+<b>TRADE LEVELS · MANUAL ONLY</b>
+<div class="row"><span>Entry</span><b id="entry">--</b></div>
+<div class="row"><span>Stop loss</span><b id="stop">--</b></div>
+<div class="row"><span>Take profit</span><b id="target">--</b></div>
+<div class="row"><span>Data age</span><b id="age">--</b></div>
+<div class="row"><span>Last update</span><b id="updated">--</b></div>
+</div>
+
+<div class="card">
+<b>RISK CALCULATOR</b>
+<div class="muted" style="margin-top:10px">Demo account balance (USD)</div>
+<input id="balance" type="number" min="0" step="100" value="100000">
+<div class="muted" style="margin-top:10px">Risk percentage</div>
+<input id="risk" type="number" min="0.1" max="1" step="0.1" value="1">
+<div class="row"><span>Maximum risk budget</span><b id="budget">$1,000.00</b></div>
+<div class="warning">Risk budget only. Lot size is not calculated because contract specifications and broker XAUUSD pricing have not been verified.</div>
+</div>
+
+<button onclick="refreshMarket()">REFRESH MARKET DATA</button>
+
+<div class="footer">
+No orders are sent. Notifications are scanner alerts only.
+GC=F is not your MetaQuotes XAUUSD quote.
+Stale or unavailable prices force WAIT.
+Demo mode · Manual execution only.
+</div>
+</div>
+
 <script>
-const $=id=>document.getElementById(id);function money(n){return Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}
-function riskCalc(){let b=Math.max(0,Number($('balance').value)||0),r=Math.min(1,Math.max(0,Number($('risk').value)||0));$('budget').textContent='$'+money(b*r/100)}$('balance').addEventListener('input',riskCalc);$('risk').addEventListener('input',riskCalc);riskCalc();
-function drawChart(a){let c=$('chart'),x=c.getContext('2d'),w=c.width,h=c.height;x.clearRect(0,0,w,h);if(!a||a.length<2)return;let lo=Math.min(...a),hi=Math.max(...a),pad=(hi-lo)*.12||1;x.strokeStyle='#35445a';x.lineWidth=1;for(let i=1;i<4;i++){x.beginPath();x.moveTo(0,h*i/4);x.lineTo(w,h*i/4);x.stroke()}x.strokeStyle='#f4bd38';x.lineWidth=3;x.beginPath();a.forEach((v,i)=>{let px=i*w/(a.length-1),py=h-12-(v-lo+pad/2)/(hi-lo+pad)* (h-24);i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke()}
-function renderData(d){if(!d.ok){$('price').textContent='--';$('signal').textContent='WAIT';$('signal').className='signal gold';$('status').textContent='NO TRADE · '+d.error;['rsi','ema9','ema21','atr','entry','stop','target','age','updated'].forEach(k=>$(k).textContent='--');drawChart([]);return}$('price').textContent=money(d.price);$('signal').textContent=d.signal;$('signal').className='signal '+(d.signal==='BUY'?'green':d.signal==='SELL'?'red':'gold');['rsi','ema9','ema21','atr','entry','stop','target','age','updated'].forEach(k=>$(k).textContent=d[k]===0?'--':(typeof d[k]==='number'?money(d[k]):d[k]));$('age').textContent=Number(d.age).toFixed(1)+' min';$('status').textContent='DATA FRESH · DEMO SCANNER';drawChart(d.closes)}
-</script></body></html>
+const $=id=>document.getElementById(id);
+
+function money(n){
+return Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+
+function riskCalc(){
+const b=Math.max(0,Number($('balance').value)||0);
+const r=Math.min(1,Math.max(0,Number($('risk').value)||0));
+$('budget').textContent='$'+money(b*r/100);
+}
+
+$('balance').addEventListener('input',riskCalc);
+$('risk').addEventListener('input',riskCalc);
+riskCalc();
+
+function refreshMarket(){
+$('status').textContent='Refreshing market data...';
+if(window.AndroidApp && typeof AndroidApp.refresh==='function'){
+AndroidApp.refresh();
+}else{
+$('status').textContent='Android connection unavailable. Restart the app.';
+}
+}
+
+function drawChart(a){
+const c=$('chart'),x=c.getContext('2d'),w=c.width,h=c.height;
+x.clearRect(0,0,w,h);
+if(!a||a.length<2)return;
+const lo=Math.min(...a),hi=Math.max(...a),pad=(hi-lo)*.12||1;
+x.strokeStyle='#35445a';
+for(let i=1;i<4;i++){
+x.beginPath();x.moveTo(0,h*i/4);x.lineTo(w,h*i/4);x.stroke();
+}
+x.strokeStyle='#f4bd38';x.lineWidth=3;x.beginPath();
+a.forEach((v,i)=>{
+const px=i*w/(a.length-1);
+const py=h-12-(v-lo+pad/2)/(hi-lo+pad)*(h-24);
+i?x.lineTo(px,py):x.moveTo(px,py);
+});
+x.stroke();
+}
+
+function renderData(d){
+if(!d||!d.ok){
+$('price').textContent='--';
+$('signal').textContent='WAIT';
+$('signal').className='signal gold';
+$('status').textContent='NO TRADE · '+(d&&d.error?d.error:'Unknown market error');
+['rsi','ema9','ema21','atr','entry','stop','target','age','updated'].forEach(k=>$(k).textContent='--');
+drawChart([]);
+return;
+}
+$('price').textContent=money(d.price);
+$('signal').textContent=d.signal;
+$('signal').className='signal '+(d.signal==='BUY'?'green':d.signal==='SELL'?'red':'gold');
+['rsi','ema9','ema21','atr','entry','stop','target'].forEach(k=>{
+const v=d[k];
+$(k).textContent=typeof v==='number'?(v===0?'--':money(v)):'--';
+});
+$('age').textContent=Number(d.age).toFixed(1)+' min';
+$('updated').textContent=d.updated||'--';
+$('status').textContent='DATA FRESH · DEMO SCANNER · '+d.symbol;
+drawChart(d.closes);
+}
+
+window.addEventListener('load',()=>{
+$('status').textContent='Dashboard ready. Connecting to market data...';
+});
+</script>
+</body>
+</html>
