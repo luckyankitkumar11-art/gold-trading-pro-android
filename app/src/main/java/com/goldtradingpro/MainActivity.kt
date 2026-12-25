@@ -20,7 +20,11 @@ import androidx.core.content.ContextCompat
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 
 class MainActivity : Activity() {
@@ -28,35 +32,17 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private val handler = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadExecutor()
+    private val fetching = AtomicBoolean(false)
 
+    private var pageReady = false
     private var lastNotified = "WAIT"
     private var lastCandle = 0L
 
     private val poll = object : Runnable {
         override fun run() {
-            executor.execute {
-                val result = try {
-                    fetchAndAnalyse()
-                } catch (e: Exception) {
-                    JSONObject()
-                        .put("ok", false)
-                        .put("error", e.message ?: "Market data unavailable")
-                }
-
-                runOnUiThread {
-                    if (::web.isInitialized) {
-                        web.evaluateJavascript(
-                            "renderData(${result})",
-                            null
-                        )
-
-                        if (result.optBoolean("ok")) {
-                            maybeNotify(result)
-                        }
-                    }
-                }
+            if (pageReady) {
+                fetchMarketData()
             }
-
             handler.postDelayed(this, 30_000)
         }
     }
@@ -80,23 +66,37 @@ class MainActivity : Activity() {
         }
 
         web = WebView(this)
+
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
+        web.settings.allowFileAccess = true
+
         web.webChromeClient = WebChromeClient()
-        web.webViewClient = WebViewClient()
+        web.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+
+                pageReady = true
+                showStatus("Connecting to gold market data...")
+                fetchMarketData()
+            }
+        }
+
         web.addJavascriptInterface(AppBridge(), "AndroidApp")
 
         setContentView(web)
         web.loadUrl("file:///android_asset/index.html")
 
-        handler.post(poll)
+        handler.postDelayed(poll, 30_000)
     }
 
     override fun onDestroy() {
+        pageReady = false
         handler.removeCallbacks(poll)
         executor.shutdownNow()
 
         if (::web.isInitialized) {
+            web.stopLoading()
             web.destroy()
         }
 
@@ -104,23 +104,93 @@ class MainActivity : Activity() {
     }
 
     private inner class AppBridge {
+
         @JavascriptInterface
-        fun appVersion(): String = "1.1"
+        fun appVersion(): String = "1.2"
+
+        @JavascriptInterface
+        fun refresh() {
+            runOnUiThread {
+                showStatus("Refreshing market data...")
+                fetchMarketData()
+            }
+        }
+    }
+
+    private fun showStatus(message: String) {
+        if (!pageReady || !::web.isInitialized) return
+
+        val safeMessage = JSONObject.quote(message)
+
+        web.evaluateJavascript(
+            "document.getElementById('status').textContent=$safeMessage",
+            null
+        )
+    }
+
+    private fun fetchMarketData() {
+        if (!pageReady || !fetching.compareAndSet(false, true)) return
+
+        showStatus("Loading 5-minute gold data...")
+
+        executor.execute {
+            val result = try {
+                fetchAndAnalyse()
+            } catch (e: Exception) {
+                JSONObject()
+                    .put("ok", false)
+                    .put("error", e.message ?: "Market data unavailable")
+            }
+
+            runOnUiThread {
+                if (pageReady && ::web.isInitialized) {
+                    web.evaluateJavascript(
+                        "renderData(${result.toString()})",
+                        null
+                    )
+
+                    if (result.optBoolean("ok")) {
+                        maybeNotify(result)
+                    }
+                }
+
+                fetching.set(false)
+            }
+        }
     }
 
     private fun fetchAndAnalyse(): JSONObject {
+
         val url = URL(
             "https://query1.finance.yahoo.com/v8/finance/chart/GC=F?range=2d&interval=5m"
         )
 
         val conn = url.openConnection() as HttpURLConnection
 
-        conn.connectTimeout = 12000
-        conn.readTimeout = 12000
+        conn.connectTimeout = 15000
+        conn.readTimeout = 15000
+        conn.requestMethod = "GET"
         conn.setRequestProperty("User-Agent", "Mozilla/5.0")
+        conn.setRequestProperty("Accept", "application/json")
 
         val body = try {
-            conn.inputStream.bufferedReader().use { it.readText() }
+            val responseCode = conn.responseCode
+
+            val stream = if (responseCode in 200..299) {
+                conn.inputStream
+            } else {
+                conn.errorStream
+            }
+
+            val response = stream?.bufferedReader()?.use {
+                it.readText()
+            } ?: ""
+
+            if (responseCode !in 200..299) {
+                throw Exception("Market provider HTTP error: $responseCode")
+            }
+
+            response
         } finally {
             conn.disconnect()
         }
@@ -128,16 +198,25 @@ class MainActivity : Activity() {
         val root = JSONObject(body).getJSONObject("chart")
 
         if (root.has("error") && !root.isNull("error")) {
-            throw Exception("Market provider error")
+            throw Exception("Yahoo Finance returned a market error")
         }
 
-        val item = root.getJSONArray("result").optJSONObject(0)
-            ?: throw Exception("No market data")
+        val results = root.optJSONArray("result")
+            ?: throw Exception("Market provider returned no results")
+
+        val item = results.optJSONObject(0)
+            ?: throw Exception("No gold market data available")
 
         val timestamps = item.getJSONArray("timestamp")
+
         val quote = item.getJSONObject("indicators")
             .getJSONArray("quote")
             .getJSONObject(0)
+
+        val closeArray = quote.getJSONArray("close")
+        val highArray = quote.getJSONArray("high")
+        val lowArray = quote.getJSONArray("low")
+        val openArray = quote.getJSONArray("open")
 
         val closes = mutableListOf<Double>()
         val highs = mutableListOf<Double>()
@@ -146,18 +225,20 @@ class MainActivity : Activity() {
         val times = mutableListOf<Long>()
 
         for (i in 0 until timestamps.length()) {
+
             if (
-                quote.getJSONArray("close").isNull(i) ||
-                quote.getJSONArray("high").isNull(i) ||
-                quote.getJSONArray("low").isNull(i) ||
-                quote.getJSONArray("open").isNull(i)
+                timestamps.isNull(i) ||
+                closeArray.isNull(i) ||
+                highArray.isNull(i) ||
+                lowArray.isNull(i) ||
+                openArray.isNull(i)
             ) continue
 
             times.add(timestamps.getLong(i))
-            closes.add(quote.getJSONArray("close").getDouble(i))
-            highs.add(quote.getJSONArray("high").getDouble(i))
-            lows.add(quote.getJSONArray("low").getDouble(i))
-            opens.add(quote.getJSONArray("open").getDouble(i))
+            closes.add(closeArray.getDouble(i))
+            highs.add(highArray.getDouble(i))
+            lows.add(lowArray.getDouble(i))
+            opens.add(openArray.getDouble(i))
         }
 
         if (closes.size < 30) {
@@ -167,8 +248,14 @@ class MainActivity : Activity() {
         val ageMin =
             (System.currentTimeMillis() / 1000.0 - times.last()) / 60.0
 
+        if (ageMin < -2) {
+            throw Exception("Market timestamp is invalid")
+        }
+
         if (ageMin > 10) {
-            throw Exception("Stale feed: ${"%.1f".format(ageMin)} minutes. No signal.")
+            throw Exception(
+                "Stale market feed: ${"%.1f".format(Locale.US, ageMin)} minutes"
+            )
         }
 
         val e9 = ema(closes, 9)
@@ -177,8 +264,16 @@ class MainActivity : Activity() {
         val atrValue = atr(highs, lows, closes)
 
         val price = closes.last()
-        val priorHigh = highs.takeLast(4).dropLast(1).maxOrNull() ?: price
-        val priorLow = lows.takeLast(4).dropLast(1).minOrNull() ?: price
+
+        val priorHigh = highs
+            .takeLast(4)
+            .dropLast(1)
+            .maxOrNull() ?: price
+
+        val priorLow = lows
+            .takeLast(4)
+            .dropLast(1)
+            .minOrNull() ?: price
 
         var signal = "WAIT"
 
@@ -214,8 +309,16 @@ class MainActivity : Activity() {
             else -> 0.0
         }
 
-        val arr = org.json.JSONArray()
-        closes.takeLast(60).forEach { arr.put(it) }
+        val candles = org.json.JSONArray()
+
+        closes.takeLast(60).forEach {
+            candles.put(it)
+        }
+
+        val updated = SimpleDateFormat(
+            "HH:mm:ss",
+            Locale.getDefault()
+        ).format(Date())
 
         return JSONObject()
             .put("ok", true)
@@ -231,25 +334,19 @@ class MainActivity : Activity() {
             .put("target", target)
             .put("age", ageMin)
             .put("candleTime", times.last())
-            .put(
-                "updated",
-                java.text.SimpleDateFormat(
-                    "HH:mm:ss 'local'",
-                    java.util.Locale.getDefault()
-                ).format(java.util.Date())
-            )
-            .put("closes", arr)
+            .put("updated", updated)
+            .put("closes", candles)
     }
 
     private fun ema(v: List<Double>, period: Int): Double {
         val k = 2.0 / (period + 1)
-        var out = v.first()
+        var output = v.first()
 
-        for (x in v.drop(1)) {
-            out = x * k + out * (1 - k)
+        for (value in v.drop(1)) {
+            output = value * k + output * (1 - k)
         }
 
-        return out
+        return output
     }
 
     private fun rsi(v: List<Double>): Double {
@@ -257,8 +354,13 @@ class MainActivity : Activity() {
         var loss = 0.0
 
         for (i in (v.size - 14) until v.size) {
-            val d = v[i] - v[i - 1]
-            if (d >= 0) gain += d else loss -= d
+            val change = v[i] - v[i - 1]
+
+            if (change >= 0) {
+                gain += change
+            } else {
+                loss -= change
+            }
         }
 
         gain /= 14.0
@@ -272,27 +374,29 @@ class MainActivity : Activity() {
     }
 
     private fun atr(
-        h: List<Double>,
-        l: List<Double>,
-        c: List<Double>
+        highs: List<Double>,
+        lows: List<Double>,
+        closes: List<Double>
     ): Double {
-        val tr = mutableListOf<Double>()
 
-        for (i in 1 until h.size) {
-            tr.add(
+        val trueRanges = mutableListOf<Double>()
+
+        for (i in 1 until highs.size) {
+            trueRanges.add(
                 maxOf(
-                    h[i] - l[i],
-                    abs(h[i] - c[i - 1]),
-                    abs(l[i] - c[i - 1])
+                    highs[i] - lows[i],
+                    abs(highs[i] - closes[i - 1]),
+                    abs(lows[i] - closes[i - 1])
                 )
             )
         }
 
-        return tr.takeLast(14).average()
+        return trueRanges.takeLast(14).average()
     }
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
+
             val channel = NotificationChannel(
                 "signals",
                 "Trading signals",
@@ -304,9 +408,10 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun maybeNotify(d: JSONObject) {
-        val signal = d.optString("signal", "WAIT")
-        val candle = d.optLong("candleTime", 0L)
+    private fun maybeNotify(data: JSONObject) {
+
+        val signal = data.optString("signal", "WAIT")
+        val candle = data.optLong("candleTime", 0L)
 
         if (
             signal == "WAIT" ||
